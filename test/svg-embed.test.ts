@@ -9,7 +9,6 @@ vi.mock("../src/scripts/mermaid.inline", () => ({ default: "" }));
 vi.mock("../src/styles/mermaid.inline.scss", () => ({ default: "" }));
 vi.mock("../src/scripts/pele.inline", () => ({ default: "" }));
 vi.mock("../src/styles/pele.inline.scss", () => ({ default: "" }));
-vi.mock("../src/styles/embeds.inline.scss", () => ({ default: "/* embeds */" }));
 
 import { ObsidianFlavoredMarkdown } from "../src/transformer";
 
@@ -67,67 +66,59 @@ function transformTree(tree: Root): Node {
   return (tree.children[0] as Paragraph).children[0] as unknown as Node;
 }
 
+// As in Obsidian, which embeds an SVG as an <img> like any other image: no opaque backdrop on a
+// dark page (an <object> got one when its colour scheme differed from the SVG's), and an SVG that
+// adapts to dark mode itself still does.
 describe("SVG embed handling", () => {
-  it("renders SVG embeds as <object> tags", () => {
+  it("renders SVG embeds as image nodes, in Obsidian's image-embed span", () => {
     const tree = makeTree({ path: "diagram.svg", embedded: true });
-    const result = transformTree(tree) as Html;
+    const result = transformTree(tree) as Parent;
 
-    expect(result.type).toBe("html");
-    expect(result.value).toContain("<object");
-    expect(result.value).toContain('type="image/svg+xml"');
-    expect(result.value).toContain("diagram.svg");
-    expect(result.value).toContain("</object>");
+    expect(result.data?.hName).toBe("span");
+    const image = result.children[0] as Image;
+    expect(image.type).toBe("image");
+    expect(image.url).toContain("diagram.svg");
   });
 
-  it("does not render SVG embeds as <img> tags", () => {
+  it("does not render SVG embeds as <object> tags", () => {
     const tree = makeTree({ path: "diagram.svg", embedded: true });
-    const result = transformTree(tree) as Html;
+    const result = transformTree(tree) as Parent;
 
-    expect(result.type).toBe("html");
-    expect(result.value).not.toContain("<img");
+    expect((result as unknown as Html).value).toBeUndefined();
+    expect(result.children[0]!.type).toBe("image");
   });
 
-  it("applies width and height from alias to SVG embeds", () => {
+  it("applies width and height from the alias", () => {
     const tree = makeTree({ path: "diagram.svg", embedded: true, alias: "400x300" });
-    const result = transformTree(tree) as Html;
+    const image = (transformTree(tree) as Parent).children[0] as Image;
 
-    expect(result.value).toContain('width="400"');
-    expect(result.value).toContain('height="300"');
+    expect(image.data?.hProperties).toMatchObject({ width: "400", height: "300" });
   });
 
-  it("applies width-only from alias to SVG embeds", () => {
-    const tree = makeTree({ path: "diagram.svg", embedded: true, alias: "500" });
-    const result = transformTree(tree) as Html;
-
-    expect(result.value).toContain('width="500"');
-  });
-
-  it("applies alt text from alias to SVG aria-label", () => {
-    const tree = makeTree({
-      path: "diagram.svg",
-      embedded: true,
-      alias: "My diagram",
-    });
-    const result = transformTree(tree) as Html;
-
-    expect(result.value).toContain('aria-label="My diagram"');
-  });
-
-  it("defaults SVG width and height to auto", () => {
+  it("has no size attributes without a size, as in Obsidian", () => {
     const tree = makeTree({ path: "diagram.svg", embedded: true });
-    const result = transformTree(tree) as Html;
+    const image = (transformTree(tree) as Parent).children[0] as Image;
 
-    expect(result.value).toContain('width="auto"');
-    expect(result.value).toContain('height="auto"');
+    expect(image.data?.hProperties).not.toHaveProperty("width");
+    expect(image.data?.hProperties).not.toHaveProperty("height");
+  });
+
+  it("uses the alias as alt text, else the path as written", () => {
+    const named = makeTree({ path: "diagram.svg", embedded: true, alias: "My diagram" });
+    expect(((transformTree(named) as Parent).children[0] as Image).data?.hProperties).toMatchObject(
+      { alt: "My diagram" },
+    );
+    const plain = makeTree({ path: "diagram.svg", embedded: true });
+    expect(((transformTree(plain) as Parent).children[0] as Image).data?.hProperties).toMatchObject(
+      { alt: "diagram.svg" },
+    );
   });
 
   it("handles uppercase .SVG extension", () => {
     const tree = makeTree({ path: "diagram.SVG", embedded: true });
-    const result = transformTree(tree) as Html;
+    const result = transformTree(tree) as Parent;
 
-    expect(result.type).toBe("html");
-    expect(result.value).toContain("<object");
-    expect(result.value).toContain('type="image/svg+xml"');
+    expect(result.children[0]!.type).toBe("image");
   });
 });
 
@@ -149,24 +140,5 @@ describe("raster image embed handling", () => {
 
     expect(result.type).toBe("image");
     expect((result as unknown as Html).value).toBeUndefined();
-  });
-});
-
-describe("SVG embed styles (jackyzha0/quartz#2452)", () => {
-  it("ships the embed stylesheet that caps <object> SVG width when wikilinks are enabled", () => {
-    const resources = ObsidianFlavoredMarkdown().externalResources!({} as never);
-    const contents = resources?.css?.map((c) => ("content" in c ? c.content : "")) ?? [];
-    // Wrapped in Quartz's base layer so themes can override it.
-    expect(
-      contents.some((c) => c?.includes("/* embeds */") && c.startsWith("@layer quartz-base")),
-    ).toBe(true);
-  });
-
-  it("does not ship it when wikilinks are disabled", () => {
-    const resources = ObsidianFlavoredMarkdown({ wikilinks: false }).externalResources!(
-      {} as never,
-    );
-    const contents = resources?.css?.map((c) => ("content" in c ? c.content : "")) ?? [];
-    expect(contents.some((c) => c?.includes("/* embeds */"))).toBe(false);
   });
 });
