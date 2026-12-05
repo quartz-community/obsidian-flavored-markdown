@@ -50,7 +50,7 @@ describe("embeds of missing attachments, as in Obsidian", () => {
   // every attachment type Obsidian embeds: images, videos, audio, PDFs
   it.each(
     [
-      ...[".jxl", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg"],
+      ...[".jxl", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".avif", ".svg"],
       ...[".mp4", ".webm", ".ogv", ".avi", ".mov", ".flv", ".wmv", ".mkv", ".mpg", ".mpeg"],
       ...[".3gp", ".m4v", ".mp3", ".wav", ".m4a", ".ogg", ".oga", ".aac", ".flac", ".pdf"],
     ].map((ext) => [`gone${ext}`]),

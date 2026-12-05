@@ -288,7 +288,7 @@ const wikilinkImageEmbedRegex = new RegExp(
 // Obsidian's size suffix on Markdown images: `![alt|300](url)`, `![alt|100x145](url)`.
 const markdownImageSizeRegex = /^(?<alt>.*?)\|\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/;
 
-const imageExtensions = [".jxl", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg"];
+const imageExtensions = [".jxl", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".avif", ".svg"];
 
 /**
  * Obsidian's image embed: the image in `<span class="internal-embed media-embed image-embed
@@ -604,6 +604,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                     ".gif",
                     ".bmp",
                     ".webp",
+                    ".avif",
                     ".svg",
                     ".mp4",
                     ".webm",
