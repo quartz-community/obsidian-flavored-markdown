@@ -50,11 +50,16 @@ describe("Markdown image sizes, as in Obsidian (jackyzha0/quartz#2505)", () => {
   });
 });
 
-describe("SVG embeds escape their attributes", () => {
-  it("escapes quotes and angle brackets in the alt text", async () => {
+describe("SVG embeds", () => {
+  it("render as <img>, as in Obsidian", async () => {
+    const html = await render("![[diagram.svg]]");
+    expect(html).toMatch(/<img[^>]*src="[^"]*diagram\.svg"/);
+    expect(html).not.toContain("<object");
+  });
+
+  it("escape quotes in the alt text, so it can't end the attribute", async () => {
     const html = await render('![[diagram.svg|say "hi" <b>]]');
-    expect(html).toContain('aria-label="say &quot;hi&quot; &lt;b&gt;"');
-    expect(html).not.toContain('"hi"');
+    expect(html).toContain('<img src="diagram.svg" alt="say &#x22;hi&#x22; <b>">');
   });
 });
 

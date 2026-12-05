@@ -47,7 +47,6 @@ import mermaidStyle from "./styles/mermaid.inline.scss";
 // @ts-expect-error -- inline script import
 import peleScript from "./scripts/pele.inline";
 import peleStyle from "./styles/pele.inline.scss";
-import embedsStyle from "./styles/embeds.inline.scss";
 import tagsStyle from "./styles/tags.inline.scss";
 import highlightsStyle from "./styles/highlights.inline.scss";
 // @ts-expect-error -- inline script import
@@ -290,7 +289,7 @@ const wikilinkImageEmbedRegex = new RegExp(
 // Obsidian's size suffix on Markdown images: `![alt|300](url)`, `![alt|100x145](url)`.
 const markdownImageSizeRegex = /^(?<alt>.*?)\|\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/;
 
-const imageExtensions = [".jxl", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"];
+const imageExtensions = [".jxl", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".avif", ".svg"];
 
 /**
  * Obsidian's image embed: the image in `<span class="internal-embed media-embed image-embed
@@ -606,6 +605,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                     ".gif",
                     ".bmp",
                     ".webp",
+                    ".avif",
                     ".svg",
                     ".mp4",
                     ".webm",
@@ -654,15 +654,6 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                       },
                     };
                     replacement = imageEmbed(imageNode, fp);
-                  } else if (ext === ".svg") {
-                    const match = wikilinkImageEmbedRegex.exec(alias ?? "");
-                    const alt = match?.groups?.alt ?? "";
-                    const width = match?.groups?.width ?? "auto";
-                    const height = match?.groups?.height ?? "auto";
-                    replacement = {
-                      type: "html",
-                      value: `<object data="${escapeAttribute(url)}" type="image/svg+xml" width="${width}" height="${height}" aria-label="${escapeAttribute(alt)}"></object>`,
-                    };
                   } else if (
                     [
                       ".mp4",
@@ -1029,13 +1020,6 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
       const js: JSResource[] = [];
       const css: CSSResource[] = [];
       const assets: StaticAsset[] = [];
-
-      if (opts.wikilinks) {
-        css.push({
-          content: baseLayer(embedsStyle),
-          inline: true,
-        });
-      }
 
       if (opts.highlight) {
         css.push({
