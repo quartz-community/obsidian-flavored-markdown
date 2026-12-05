@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.6
+
+### Patch Changes
+
+- cc32d6e: `.avif` images embed as images, as in Obsidian. `![[photo.avif]]` used to be treated as an embedded note and showed nothing, and `![](photo.avif)` didn't get Obsidian's image-embed markup. A missing `.avif` file says it couldn't be found, like other attachments.
+- 1edd9d7: Folded callouts in the search window's preview open and close when you select their title, like those on the page (quartz-community/search#14). The preview shows copies of a page's elements, which didn't get the click listener that each callout title got when the page loaded. One listener on the document now handles every callout title, including those in popovers.
+
 ## 2.5.5
 
 ### Patch Changes
