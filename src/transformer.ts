@@ -60,6 +60,7 @@ import {
   removeSurplusFootnoteReferences,
 } from "./util/surplus-footnotes";
 import { withoutMathSyntax } from "./util/math-syntax";
+import { addMermaidLinks } from "./util/mermaid-links";
 import { removeWikilinkMarkers, wikilinkData, WIKILINK_ATTRIBUTE } from "./util/wikilink-marker";
 
 export type DiagramRenderer = "mermaid" | "pele";
@@ -1016,6 +1017,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
       plugins.push(() => removeSurplusFootnoteReferences);
       // rehype-obsidian has read the wikilink marker (a wikilink's `^id` names no block)
       plugins.push(() => removeWikilinkMarkers);
+      if (opts.mermaid) plugins.push(() => addMermaidLinks);
 
       return plugins;
     },
