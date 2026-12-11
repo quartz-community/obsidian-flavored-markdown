@@ -181,6 +181,17 @@ export interface ObsidianFlavoredMarkdownOptions {
    */
   blockWrappers: boolean;
   /**
+   * Put the arrow Obsidian's reading view folds with (`span.collapse-indicator`) in each heading
+   * and each list item with a sublist. Quartz hides it unless folding is on. Always on while
+   * `foldHeadings` or `foldLists` is, as folding needs it.
+   */
+  collapseIndicators: boolean;
+  /**
+   * Put the `span.list-bullet` Obsidian's reading view draws bullets with in each list item, and
+   * `has-list-bullet` on its list. No visible change without a theme.
+   */
+  listBullets: boolean;
+  /**
    * Fold sections at their headings, as Obsidian's "Fold heading" setting does: an arrow before
    * each of the note's headings (shown on hover) hides everything up to the next heading of the
    * same or a higher level. Off by default.
@@ -212,6 +223,8 @@ const defaultOptions: ObsidianFlavoredMarkdownOptions = {
   enableObsidianUri: true,
   markdownEmbeds: true,
   blockWrappers: true,
+  collapseIndicators: true,
+  listBullets: true,
   foldHeadings: false,
   foldLists: false,
 };
@@ -1000,6 +1013,8 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
           mermaid: opts.mermaid,
           obsidianUri: opts.enableObsidianUri,
           blockWrappers: opts.blockWrappers,
+          collapseIndicators: opts.collapseIndicators || opts.foldHeadings || opts.foldLists,
+          listBullets: opts.listBullets,
         },
       ]);
       // After rehype-obsidian, whose footnote renumbering must still count the references
