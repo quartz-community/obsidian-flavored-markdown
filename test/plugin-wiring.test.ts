@@ -144,6 +144,8 @@ describe("options passed to remark-obsidian and rehype-obsidian", () => {
       mermaid: true,
       obsidianUri: true,
       blockWrappers: true,
+      collapseIndicators: true,
+      listBullets: true,
     });
   });
 
@@ -184,6 +186,8 @@ describe("options passed to remark-obsidian and rehype-obsidian", () => {
         mermaid: false,
         enableObsidianUri: false,
         blockWrappers: false,
+        collapseIndicators: false,
+        listBullets: false,
       }),
     ).toEqual({
       blockReferences: false,
@@ -193,7 +197,18 @@ describe("options passed to remark-obsidian and rehype-obsidian", () => {
       mermaid: false,
       obsidianUri: false,
       blockWrappers: false,
+      collapseIndicators: false,
+      listBullets: false,
     });
+  });
+
+  it("folding keeps the collapse indicators it needs", () => {
+    expect(
+      rehypeOptions({ collapseIndicators: false, foldHeadings: true }).collapseIndicators,
+    ).toBe(true);
+    expect(rehypeOptions({ collapseIndicators: false, foldLists: true }).collapseIndicators).toBe(
+      true,
+    );
   });
 
   it("rehype-raw runs first, so raw HTML is parsed before rehype-obsidian reads it", () => {
