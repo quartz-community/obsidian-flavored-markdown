@@ -1,4 +1,6 @@
 import { setupDiagramPopup } from "./diagram-popup";
+import { diagramNoteLinks } from "./diagram-links";
+import { readDiagramSource } from "../util/mermaid-source";
 
 const cssVars = [
   "--secondary",
@@ -46,6 +48,22 @@ function resolveColor(name: string, raw: string): string {
 }
 
 let mermaidImport = undefined;
+
+function linkMermaidNodes(diagram: HTMLElement): void {
+  const links = diagramNoteLinks(diagram);
+  if (!links.size) return;
+  for (const node of diagram.querySelectorAll<SVGGElement>("g.internal-link:not(.clickable)")) {
+    // Mermaid.js 11.4 uses IDs such as flowchart-A-0 for flowchart nodes.
+    const id = /^flowchart-(.+)-\d+$/.exec(node.id)?.[1];
+    const href = id === undefined ? undefined : links.get(id);
+    if (href === undefined) continue;
+    const link = document.createElementNS("http://www.w3.org/2000/svg", "a");
+    link.setAttribute("href", href);
+    node.before(link);
+    link.append(node);
+  }
+}
+
 async function renderMermaidDiagrams() {
   // `.center` is rendered by the Quartz page frame; fall back to the whole document so
   // custom frames/page types without it still get their diagrams rendered.
@@ -61,7 +79,7 @@ async function renderMermaidDiagrams() {
 
   const textMapping: WeakMap<HTMLElement, string> = new WeakMap();
   for (const node of nodes) {
-    textMapping.set(node, node.innerText);
+    textMapping.set(node, readDiagramSource(node.getAttribute("data-clipboard"), node.innerText));
   }
 
   async function renderMermaid() {
@@ -70,7 +88,7 @@ async function renderMermaidDiagrams() {
       node.removeAttribute("data-processed");
       const oldText = textMapping.get(node);
       if (oldText) {
-        node.innerHTML = oldText;
+        node.textContent = oldText;
       }
     }
 
@@ -102,6 +120,7 @@ async function renderMermaidDiagrams() {
     });
 
     await mermaid.run({ nodes });
+    for (const node of nodes) linkMermaidNodes(node);
   }
 
   await renderMermaid();

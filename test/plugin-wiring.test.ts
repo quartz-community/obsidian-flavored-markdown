@@ -3,6 +3,10 @@ import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
 import type { Root, Code, Paragraph } from "mdast";
+import type { Root as HastRoot } from "hast";
+import { unified } from "unified";
+import { toHast } from "mdast-util-to-hast";
+import { toHtml } from "hast-util-to-html";
 
 vi.mock("../src/scripts/callout.inline", () => ({ default: "/* callout script */" }));
 vi.mock("../src/scripts/fold.inline", () => ({ default: "/* fold script */" }));
@@ -249,6 +253,42 @@ describe("mermaid code blocks", () => {
     (plugins[plugins.length - 1] as () => (t: Root, f: unknown) => void)()(tree, file);
     expect(file.data.hasMermaidDiagram).toBeUndefined();
   });
+
+  it.each(["pele", "mermaid"] as const)(
+    "exposes flowchart note targets to Quartz without changing the %s source",
+    async (diagramRenderer) => {
+      const source = [
+        "flowchart TD",
+        '  A["Target Note Name"] --> B(Another Note):::internal-link',
+        "  class A internal-link;",
+        '  C["Caf#233; #amp; Math #35; Overview"]:::internal-link',
+        "  D[External]:::internal-link",
+        '  click D href "https://example.com"',
+        '  E["javascript#colon;alert(1)"]:::internal-link',
+        "  F[Plain node]",
+      ].join("\n");
+      const plugin = ObsidianFlavoredMarkdown({ diagramRenderer });
+      const file = { data: { slug: "notes/diagram" } };
+      const markdown = unified().use(plugin.markdownPlugins!(undefined as never));
+      const md = await markdown.run(
+        markdown.parse(`\`\`\`mermaid\n${source}\n\`\`\``),
+        file as never,
+      );
+      const hast = toHast(md as never) as HastRoot;
+      const html = unified().use(plugin.htmlPlugins!(undefined as never));
+      const output = toHtml((await html.run(hast, file as never)) as unknown as HastRoot);
+      expect(output).toContain("data-clipboard=");
+      expect(output.match(/data-mermaid-node="[^"]+"/g)).toEqual([
+        'data-mermaid-node="A"',
+        'data-mermaid-node="B"',
+        'data-mermaid-node="C"',
+      ]);
+      expect(output).toContain('href="Target Note Name"');
+      expect(output).toContain('href="Another Note"');
+      expect(output).toContain('href="Café &#x26; Math#overview"');
+      expect(output).toContain("Plain node");
+    },
+  );
 });
 
 describe("tagPageChecker", () => {

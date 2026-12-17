@@ -1,5 +1,7 @@
 import type { Mounted } from "pele/lazy";
 import { setupDiagramPopup } from "./diagram-popup";
+import { diagramNoteLinks } from "./diagram-links";
+import { readDiagramSource } from "../util/mermaid-source";
 
 type PeleLazy = typeof import("pele/lazy");
 
@@ -35,16 +37,21 @@ function loadPele(): Promise<PeleLazy> {
   return pele;
 }
 
-function diagramSource(node: HTMLElement): string {
-  const clipboard = node.getAttribute("data-clipboard");
-  if (clipboard) {
-    try {
-      return JSON.parse(clipboard) as string;
-    } catch {
-      return node.textContent ?? "";
-    }
+function updateDiagramLinks(node: HTMLElement): void {
+  // An explicit Mermaid click link wraps the whole node. Let it own clicks on the label too.
+  for (const anchor of node.querySelectorAll(".pele-node > a[href] > a.internal-link")) {
+    anchor.replaceWith(...anchor.childNodes);
   }
-  return node.textContent ?? "";
+  const links = diagramNoteLinks(node);
+  if (!links.size) return;
+  for (const anchor of node.querySelectorAll<SVGAElement>(
+    ".pele-node[data-id] > a.internal-link",
+  )) {
+    const href = links.get(anchor.parentElement!.getAttribute("data-id")!);
+    if (href === undefined) continue;
+    anchor.setAttribute("href", href);
+    anchor.setAttribute("data-href", href);
+  }
 }
 
 // One mount per code block, stored *before* awaiting it: `nav` and `render` can both run while
@@ -60,7 +67,9 @@ function mountDiagram(node: HTMLElement, source: string): Promise<Mounted | unde
     });
   }
   const pending = loadPele()
-    .then(({ mountAsync }) => mountAsync(node, source))
+    .then(({ mountAsync }) =>
+      mountAsync(node, source, { onRender: () => updateDiagramLinks(node) }),
+    )
     .catch((err: unknown) => {
       console.error("[obsidian-flavored-markdown] Could not render a Mermaid diagram:", err);
       mounts.delete(node);
@@ -84,7 +93,8 @@ async function renderPeleDiagrams() {
 
   await Promise.all(
     nodes.map(async (node) => {
-      const mounted = await mountDiagram(node, diagramSource(node));
+      const source = readDiagramSource(node.getAttribute("data-clipboard"), node.textContent ?? "");
+      const mounted = await mountDiagram(node, source);
       if (mounted) setupDiagramPopup(node);
     }),
   );
