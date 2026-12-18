@@ -13,7 +13,13 @@ import type {
   Link,
 } from "mdast";
 import type { Node } from "unist";
-import type { Element as HastElement } from "hast";
+import { find, html, svg, type Schema } from "property-information";
+import type {
+  Element as HastElement,
+  ElementContent,
+  Properties as HastProperties,
+  Root as HastRoot,
+} from "hast";
 import type { PluggableList } from "unified";
 import type {
   BuildCtx,
@@ -53,7 +59,6 @@ import highlightsStyle from "./styles/highlights.inline.scss";
 import foldScript from "./scripts/fold.inline";
 import foldStyle from "./styles/fold.inline.scss";
 import { toHast } from "mdast-util-to-hast";
-import { toHtml } from "hast-util-to-html";
 import {
   hoistSurplusCellFootnotes,
   removeSurplusFootnoteReferences,
@@ -104,12 +109,36 @@ export function attachmentChecker(
   };
 }
 
+/**
+ * An mdast node that becomes the hast element `tagName` (remark-rehype applies `data.hName`,
+ * `hProperties` and `hChildren`), properties under hast's names (`className`, `dataUrl`). Instead
+ * of the element's HTML as an `html` node: a page without raw HTML needn't be re-parsed with
+ * rehype-raw (see `rehypeRawIfNeeded`), which was a few percent of a build.
+ */
+function element(
+  tagName: string,
+  properties: HastProperties,
+  children: ElementContent[] = [],
+): Html {
+  return {
+    type: "ofmElement",
+    data: { hName: tagName, hProperties: properties, hChildren: children },
+  } as unknown as Html;
+}
+
+const hastText = (value: string): ElementContent => ({ type: "text", value });
+
 /** Obsidian's embed of a missing attachment: `“sample.pdf” could not be found.` */
 function missingAttachment(fp: string, alt: string): Html {
-  return {
-    type: "html",
-    value: `<span class="internal-embed is-loaded file-embed mod-empty-attachment" src="${escapeAttribute(fp)}" alt="${escapeAttribute(alt)}">“${escapeHtml(fp)}” could not be found.</span>`,
-  };
+  return element(
+    "span",
+    {
+      className: ["internal-embed", "is-loaded", "file-embed", "mod-empty-attachment"],
+      src: fp,
+      alt,
+    },
+    [hastText(`“${fp}” could not be found.`)],
+  );
 }
 
 function escapeHtml(text: string): string {
@@ -340,6 +369,9 @@ function transclusion(fp: string, anchor: string, alias: string | undefined): Ht
   // slugified to match the ids that heading producers give headings (the shared slugHeading).
   const isBlockRef = anchor.startsWith("^");
   const block = anchor ? `#${isBlockRef ? anchor : slugHeading(anchor)}` : "";
+  // Raw HTML, unlike the plugin's other markup: the embed is a <div>, usually alone in a
+  // paragraph, and the re-parse that raw HTML gets (rehype-raw) closes the <p> before it, as
+  // HTML parsing does; built as an element, the <div> would stay inside the <p>.
   return {
     type: "html",
     data: { hProperties: { transclude: true } },
@@ -433,10 +465,8 @@ type CalloutNode = Parent & {
 };
 
 /** Inline content as HTML, without the paragraph it would otherwise be wrapped in. */
-const mdastInlineToHtml = (children: PhrasingContent[]) => {
-  const hast = toHast({ type: "paragraph", children }, { allowDangerousHtml: true }) as HastElement;
-  return toHtml({ type: "root", children: hast.children }, { allowDangerousHtml: true });
-};
+const mdastInlineToHast = (children: PhrasingContent[]): ElementContent[] =>
+  (toHast({ type: "paragraph", children }, { allowDangerousHtml: true }) as HastElement).children;
 
 /** Give a remark-obsidian `callout` node Quartz's callout markup (title bar + content wrapper). */
 export function renderCallout(node: CalloutNode): void {
@@ -455,17 +485,32 @@ export function renderCallout(node: CalloutNode): void {
   // No title at all shows the type, as Obsidian does; an explicitly empty one (`&#x20;`) stays
   // empty. The title's inline content goes straight into `.callout-title-inner`, without a <p>,
   // as in Obsidian: themes style that element, and a <p> brings paragraph margins with it.
-  const title = mdastInlineToHtml(
+  const title = mdastInlineToHast(
     titleChildren.length > 0
       ? titleChildren
       : [{ type: "text", value: capitalize(typeString).replace(/-/g, " ") }],
   );
 
+  const div = (className: string[], children: ElementContent[] = []): HastElement => ({
+    type: "element",
+    tagName: "div",
+    properties: { className },
+    children,
+  });
   const children: (BlockContent | DefinitionContent | Html)[] = [
-    {
-      type: "html",
-      value: `<div class="callout-title"><div class="callout-icon"></div><div class="callout-title-inner">${title}</div>${collapse ? `<div class="fold-callout-icon callout-fold${node.collapsed === true ? " is-collapsed" : ""}"></div>` : ""}</div>`,
-    },
+    element("div", { className: ["callout-title"] }, [
+      div(["callout-icon"]),
+      div(["callout-title-inner"], title),
+      ...(collapse
+        ? [
+            div(
+              node.collapsed === true
+                ? ["fold-callout-icon", "callout-fold", "is-collapsed"]
+                : ["fold-callout-icon", "callout-fold"],
+            ),
+          ]
+        : []),
+    ]),
   ];
   // The body is wrapped in a `callout-content` div for the grid-based collapse animation.
   if (body.length > 0) {
@@ -493,6 +538,60 @@ export function renderCallout(node: CalloutNode): void {
       "data-callout-metadata": metadata,
     },
   } as Parent["data"];
+}
+
+/**
+ * Gives an element's property values the form a re-parse would (hast-util-raw goes through
+ * HTML attributes): `false`, null, undefined, NaN and a falsy boolean attribute are dropped;
+ * `true` on an attribute that isn't boolean becomes "" (`data-no-popover`, not "true").
+ * Plugins before this one set such values; rehype-raw used to normalize them on every page.
+ */
+function normalizeProperties(properties: HastProperties, schema: Schema): void {
+  for (const key of Object.keys(properties)) {
+    const value = properties[key];
+    const info = find(schema, key);
+    if (
+      value === false ||
+      value === null ||
+      value === undefined ||
+      (typeof value === "number" && Number.isNaN(value)) ||
+      (!value && info.boolean)
+    ) {
+      delete properties[key];
+    } else if (value === true && !info.boolean && !info.overloadedBoolean) {
+      properties[key] = "";
+    }
+  }
+}
+
+/**
+ * One walk: normalizes every element's property values (see `normalizeProperties`) and tells
+ * whether the tree holds raw HTML.
+ */
+function normalizeAndFindRaw(node: HastRoot | ElementContent, schema: Schema): boolean {
+  if (node.type === "raw") return true;
+  if (node.type !== "root" && node.type !== "element") return false;
+  let inner = schema;
+  if (node.type === "element") {
+    if (node.tagName === "svg") inner = svg;
+    normalizeProperties(node.properties, inner);
+  }
+  let raw = false;
+  for (const child of node.children)
+    if (normalizeAndFindRaw(child as ElementContent, inner)) raw = true;
+  return raw;
+}
+
+/**
+ * rehype-raw, on a page that holds raw HTML (written in the note, or by a plugin before this
+ * one). It re-parses the whole page; this plugin's own markup is built as elements (`element`),
+ * so most pages have none, and on those the property values only get the form the re-parse
+ * would give them.
+ */
+function rehypeRawIfNeeded(this: unknown, options?: Parameters<typeof rehypeRaw>[0]) {
+  const raw = rehypeRaw.call(this as never, options) as (tree: HastRoot, file: unknown) => unknown;
+  return (tree: HastRoot, file: unknown) =>
+    normalizeAndFindRaw(tree, html) ? raw(tree, file) : undefined;
 }
 
 export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
@@ -675,22 +774,13 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                       ".m4v",
                     ].includes(ext)
                   ) {
-                    replacement = {
-                      type: "html",
-                      value: `<video src="${url}" controls></video>`,
-                    };
+                    replacement = element("video", { src: url, controls: true });
                   } else if (
                     [".mp3", ".wav", ".m4a", ".ogg", ".oga", ".aac", ".flac"].includes(ext)
                   ) {
-                    replacement = {
-                      type: "html",
-                      value: `<audio src="${url}" controls></audio>`,
-                    };
+                    replacement = element("audio", { src: url, controls: true });
                   } else if ([".pdf"].includes(ext)) {
-                    replacement = {
-                      type: "html",
-                      value: `<iframe src="${url}" class="pdf"></iframe>`,
-                    };
+                    replacement = element("iframe", { src: url, className: ["pdf"] });
                   } else {
                     replacement = transclusion(fp, anchor, alias);
                   }
@@ -894,10 +984,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
           return (tree: Root, _file) => {
             visit(tree, "image", (node, index, parent) => {
               if (parent && index !== undefined && videoExtensionRegex.test(node.url)) {
-                const newNode: Html = {
-                  type: "html",
-                  value: `<video controls src="${node.url}"></video>`,
-                };
+                const newNode = element("video", { controls: true, src: node.url });
 
                 parent.children.splice(index, 1, newNode);
                 return SKIP;
@@ -994,7 +1081,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
       return plugins;
     },
     htmlPlugins() {
-      const plugins: PluggableList = [rehypeRaw];
+      const plugins: PluggableList = [rehypeRawIfNeeded];
 
       plugins.push([
         rehypeObsidian,

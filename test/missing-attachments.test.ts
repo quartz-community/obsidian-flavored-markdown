@@ -70,8 +70,9 @@ describe("embeds of missing attachments, as in Obsidian", () => {
   });
 
   it("escapes the file name in the message and its attributes", async () => {
+    // the element's values are the file name as written; hast-util-to-html escapes them
     expect(await render('![[a&b <c> "d".pdf]]', ["note"])).toBe(
-      missing("a&amp;b &lt;c&gt; &quot;d&quot;.pdf"),
+      '<p><span class="internal-embed is-loaded file-embed mod-empty-attachment" src="a&#x26;b <c> &#x22;d&#x22;.pdf" alt="a&#x26;b <c> &#x22;d&#x22;.pdf">“a&#x26;b &#x3C;c> "d".pdf” could not be found.</span></p>',
     );
   });
 

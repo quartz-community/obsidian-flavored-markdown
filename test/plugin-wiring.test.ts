@@ -198,8 +198,27 @@ describe("options passed to remark-obsidian and rehype-obsidian", () => {
 
   it("rehype-raw runs first, so raw HTML is parsed before rehype-obsidian reads it", () => {
     const plugins = ObsidianFlavoredMarkdown().htmlPlugins!({} as never);
-    expect((plugins[0] as { name?: string }).name).toBe("rehypeRaw");
+    expect((plugins[0] as { name?: string }).name).toBe("rehypeRawIfNeeded");
     expect(plugins.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("re-parses a page only when it holds raw HTML", () => {
+    const plugins = ObsidianFlavoredMarkdown().htmlPlugins!({} as never);
+    // rehype-raw returns the new tree (unified uses it); without raw HTML, nothing changes
+    const raw = (plugins[0] as () => (tree: unknown, file: unknown) => unknown)();
+    const withRaw: { type: string; children: Array<Record<string, unknown>> } = {
+      type: "root",
+      children: [{ type: "raw", value: "<b>x</b>" }],
+    };
+    const parsed = raw(withRaw, {}) as { children: unknown[] };
+    expect(parsed.children[0]).toMatchObject({ type: "element", tagName: "b" });
+    const without = {
+      type: "root",
+      children: [{ type: "element", tagName: "p", properties: {}, children: [] }],
+    };
+    const before = JSON.stringify(without);
+    expect(raw(without, {})).toBeUndefined();
+    expect(JSON.stringify(without)).toBe(before);
   });
 });
 
