@@ -421,8 +421,13 @@ type TagNode = Literal & {
 
 type CalloutNode = Parent & {
   type: "callout";
-  /** Everything between `[!` and `]`, e.g. `note` or `note|wide`. */
+  /**
+   * The type between `[!` and `]` up to a `|`, e.g. `note` (remark-obsidian 2.3+); before 2.3
+   * everything between them, metadata included (`note|wide`).
+   */
   calloutType: string;
+  /** What follows the type's `|` (`wide` in `[!note|wide]`), remark-obsidian 2.3+. */
+  calloutMetadata?: string | null;
   /** `null`: not foldable; `true`: folded (`-`); `false`: foldable, open (`+`). */
   collapsed: boolean | null;
 };
@@ -435,10 +440,11 @@ const mdastInlineToHtml = (children: PhrasingContent[]) => {
 
 /** Give a remark-obsidian `callout` node Quartz's callout markup (title bar + content wrapper). */
 export function renderCallout(node: CalloutNode): void {
+  // 2.3+ gives the metadata on its own; split the type too, for a type that still holds it
   const [rawType = "", ...metadataParts] = node.calloutType.split("|");
   const typeString = rawType.trim();
   const calloutType = canonicalizeCallout(typeString.toLowerCase());
-  const metadata = metadataParts.join("|").trim() || undefined;
+  const metadata = (node.calloutMetadata ?? metadataParts.join("|")).trim() || undefined;
   const collapse = node.collapsed !== null;
 
   const [first, ...rest] = node.children;
