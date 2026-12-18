@@ -10,7 +10,13 @@ vi.mock("../src/styles/mermaid.inline.scss", () => ({ default: "" }));
 vi.mock("../src/scripts/pele.inline", () => ({ default: "" }));
 vi.mock("../src/styles/pele.inline.scss", () => ({ default: "" }));
 
+import { toHast } from "mdast-util-to-hast";
+import { toHtml } from "hast-util-to-html";
 import { ObsidianFlavoredMarkdown } from "../src/transformer";
+
+/** A node as the HTML it becomes (an element node or raw HTML alike). */
+const html = (node: Node): string =>
+  toHtml(toHast(node as never, { allowDangerousHtml: true })!, { allowDangerousHtml: true });
 
 type WikilinkNode = Node & {
   type: "wikilink";
@@ -73,41 +79,31 @@ describe("transclusion heading anchor handling", () => {
       embedded: true,
     });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-block="#a-garden-should-be-your-own"');
+    expect(html(result)).toContain('data-block="#a-garden-should-be-your-own"');
   });
 
   it("slugifies single-word heading anchors", () => {
     const tree = makeTree({ path: "layout.md", heading: "Style", embedded: true });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-block="#style"');
+    expect(html(result)).toContain('data-block="#style"');
   });
 
   it("does not slugify block references", () => {
     const tree = makeTree({ path: "note.md", heading: "^myBlock123", embedded: true });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-block="#^myBlock123"');
+    expect(html(result)).toContain('data-block="#^myBlock123"');
   });
 
   it("produces empty data-block when no heading is provided", () => {
     const tree = makeTree({ path: "index.md", embedded: true });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-block=""');
+    expect(html(result)).toContain('data-block=""');
   });
 
   it("slugifies heading anchors with special characters", () => {
     const tree = makeTree({ path: "note.md", heading: "What's new in v2.0?", embedded: true });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-block="#whats-new-in-v20"');
+    expect(html(result)).toContain('data-block="#whats-new-in-v20"');
   });
 });
 
@@ -115,32 +111,26 @@ describe("transclusion URL handling", () => {
   it("preserves .base extension in transclusion URLs", () => {
     const tree = makeTree({ path: "graph.base", embedded: true });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-url="graph.base"');
+    expect(html(result)).toContain('data-url="graph.base"');
   });
 
   it("preserves .canvas extension in transclusion URLs", () => {
     const tree = makeTree({ path: "board.canvas", embedded: true });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-url="board.canvas"');
+    expect(html(result)).toContain('data-url="board.canvas"');
   });
 
   it("strips .md extension in transclusion URLs", () => {
     const tree = makeTree({ path: "note.md", embedded: true });
     const result = transformTree(tree) as Html;
-
-    expect(result.type).toBe("html");
-    expect(result.value).toContain('data-url="note"');
-    expect(result.value).not.toContain('data-url="note.md"');
+    expect(html(result)).toContain('data-url="note"');
+    expect(html(result)).not.toContain('data-url="note.md"');
   });
 
   it("gives note embeds Obsidian's embed classes", () => {
     const tree = makeTree({ path: "note.md", embedded: true });
     const result = transformTree(tree) as Html;
-    expect(result.value).toContain(
+    expect(html(result)).toContain(
       'class="transclude internal-embed markdown-embed inline-embed is-loaded"',
     );
   });
@@ -159,12 +149,12 @@ describe("transclusion URL handling", () => {
     const videoResult = transformTree(videoTree) as Html;
     const audioResult = transformTree(audioTree) as Html;
 
-    expect(videoResult.value).toContain("<video");
-    expect(videoResult.value).toContain('src="clip.mp4"');
-    expect(videoResult.value).not.toContain("data-url=");
+    expect(html(videoResult)).toContain("<video");
+    expect(html(videoResult)).toContain('src="clip.mp4"');
+    expect(html(videoResult)).not.toContain("data-url=");
 
-    expect(audioResult.value).toContain("<audio");
-    expect(audioResult.value).toContain('src="sound.mp3"');
-    expect(audioResult.value).not.toContain("data-url=");
+    expect(html(audioResult)).toContain("<audio");
+    expect(html(audioResult)).toContain('src="sound.mp3"');
+    expect(html(audioResult)).not.toContain("data-url=");
   });
 });
