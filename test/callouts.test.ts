@@ -13,7 +13,7 @@ vi.mock("../src/styles/mermaid.inline.scss", () => ({ default: "" }));
 vi.mock("../src/scripts/pele.inline", () => ({ default: "" }));
 vi.mock("../src/styles/pele.inline.scss", () => ({ default: "" }));
 
-import { ObsidianFlavoredMarkdown } from "../src/transformer";
+import { ObsidianFlavoredMarkdown, renderCallout } from "../src/transformer";
 
 /** Markdown → HTML through OFM's markdown plugins (remark-obsidian parses under `legacy`). */
 async function render(
@@ -57,6 +57,27 @@ describe("callouts (remark-obsidian callout nodes → Quartz markup)", () => {
     expect(open).toContain('class="callout note is-collapsible"');
     expect(open).not.toContain("is-collapsed");
     expect(open).toContain('<div class="fold-callout-icon callout-fold"></div>');
+  });
+
+  // remark-obsidian 2.3 gives the metadata as calloutMetadata; before, it stayed in the type
+  it("reads metadata from calloutMetadata, or from a type that still holds it", () => {
+    const props = (node: Record<string, unknown>) => {
+      const callout = { type: "callout", collapsed: null, children: [], ...node };
+      renderCallout(callout as never);
+      return (callout as unknown as { data: { hProperties: Record<string, unknown> } }).data
+        .hProperties;
+    };
+    expect(props({ calloutType: "note", calloutMetadata: "wide" })).toMatchObject({
+      "data-callout": "note",
+      "data-callout-metadata": "wide",
+    });
+    expect(props({ calloutType: "note|wide|left" })).toMatchObject({
+      "data-callout": "note",
+      "data-callout-metadata": "wide|left",
+    });
+    expect(props({ calloutType: "note", calloutMetadata: null })["data-callout-metadata"]).toBe(
+      undefined,
+    );
   });
 
   it("renders inline Markdown in titles and nested callouts", async () => {
