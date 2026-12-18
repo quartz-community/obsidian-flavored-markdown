@@ -51,9 +51,30 @@ jobs:
           PR: ${{ steps.changesets.outputs.pullRequestNumber }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          retry() {
+            for i in 1 2 3 4 5; do
+              "$@" && return 0
+              [ "$i" -lt 5 ] || return 1
+              echo "$1 failed (attempt $i), retrying" >&2
+              sleep $((i * 5))
+            done
+          }
+          # The PR head as git has it: right after changesets/action pushes, the API can still
+          # return the previous head, and the status and the check would go to that commit.
+          ref=$(retry gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.ref)
+          # git ls-remote --exit-code: 2 = the branch isn't there; anything else is retried
+          for i in 1 2 3 4 5; do
+            code=0
+            out=$(git ls-remote --exit-code origin "refs/heads/$ref") || code=$?
+            [ "$code" -eq 0 ] && break
+            if [ "$code" -eq 2 ]; then echo "::error::$ref is not on origin"; exit 1; fi
+            if [ "$i" -eq 5 ]; then echo "::error::git ls-remote failed (exit $code)"; exit 1; fi
+            echo "::warning::git ls-remote failed (exit $code, attempt $i), retrying"
+            sleep $((i * 5))
+          done
+          sha=$(printf '%s\n' "$out" | cut -f1)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" \
+          retry gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" \
             -f state=pending -f context="CI / version PR" \
             -f description="Running ci.yml on the version PR" -f target_url="$RUN_URL"
 
@@ -80,11 +101,19 @@ jobs:
           RESULT: ${{ needs.version-pr-ci.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          retry() {
+            for i in 1 2 3 4 5; do
+              "$@" && return 0
+              [ "$i" -lt 5 ] || return 1
+              echo "$1 failed (attempt $i), retrying" >&2
+              sleep $((i * 5))
+            done
+          }
           case "$RESULT" in
             success) state=success; description="ci.yml passed on the version PR" ;;
             cancelled) state=error; description="ci.yml was cancelled" ;;
             *) state=failure; description="ci.yml failed on the version PR ($RESULT)" ;;
           esac
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+          retry gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
             -f state="$state" -f context="CI / version PR" \
             -f description="$description" -f target_url="$RUN_URL"
