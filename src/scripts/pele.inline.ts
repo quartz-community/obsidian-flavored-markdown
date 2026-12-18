@@ -19,6 +19,17 @@ let pele: Promise<PeleLazy> | undefined;
 function loadPele(): Promise<PeleLazy> {
   pele ??= (async () => {
     const staticUrl = window.quartzStaticUrl;
+    // A site opened from disk (Quartz's offline builds) can't import modules from files: it
+    // ships Pele's classic build, which registers every diagram type.
+    if (window.quartzOffline && staticUrl) {
+      const lib = await loadClassicScript(
+        new URL("plugins/obsidian-flavored-markdown/pele.global.js", staticUrl).href,
+        () => window.pele,
+      );
+      return {
+        mountAsync: async (...args: Parameters<PeleLazy["mountAsync"]>) => lib.mount(...args),
+      } as unknown as PeleLazy;
+    }
     if (staticUrl) {
       const url = new URL("plugins/obsidian-flavored-markdown/pele/lazy.js", staticUrl).href;
       try {
@@ -33,6 +44,23 @@ function loadPele(): Promise<PeleLazy> {
     pele = undefined; // let the next navigation retry
   });
   return pele;
+}
+
+/** Loads a classic script once and returns the global it defines. */
+function loadClassicScript<T>(src: string, global: () => T | undefined): Promise<T> {
+  const ready = global();
+  if (ready) return Promise.resolve(ready);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => {
+      const value = global();
+      if (value) resolve(value);
+      else reject(new Error(`${src} defined nothing`));
+    };
+    script.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.appendChild(script);
+  });
 }
 
 function diagramSource(node: HTMLElement): string {

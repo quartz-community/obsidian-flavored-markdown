@@ -53,6 +53,20 @@ async function renderMermaidDiagrams() {
   const nodes = root.querySelectorAll("code.mermaid") as NodeListOf<HTMLElement>;
   if (nodes.length === 0) return;
 
+  if (window.quartzOffline) {
+    // A site opened from disk (Quartz's offline builds) can't import modules: Mermaid's classic
+    // build, which Quartz bundles from this URL for offline sites and serves locally.
+    mermaidImport ||= {
+      default: await new Promise((resolve, reject) => {
+        if (window.mermaid) return resolve(window.mermaid);
+        const script = document.createElement("script");
+        script.src = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.min.js";
+        script.onload = () => resolve(window.mermaid);
+        script.onerror = () => reject(new Error(`Could not load ${script.src}`));
+        document.head.appendChild(script);
+      }),
+    };
+  }
   mermaidImport ||= await import(
     // @ts-expect-error -- remote ESM import
     "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs"

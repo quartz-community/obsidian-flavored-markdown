@@ -1103,7 +1103,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
 
       return plugins;
     },
-    externalResources() {
+    externalResources(ctx) {
       // Default looks go in Quartz's base layer, so themes (e.g. @quartz-themes/core's
       // `obsidian` layer) can override them; within the layer they still beat Quartz's
       // base rules by specificity.
@@ -1167,6 +1167,14 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
             moduleType: "module",
           });
           assets.push({ from: dir, to: "obsidian-flavored-markdown/pele" });
+          // Offline builds (Quartz 5.6+ `--offline`, opened from disk) can't import modules from
+          // files: they get Pele's classic build, which pele.inline.ts loads with <script>.
+          if ((ctx?.argv as { offline?: boolean } | undefined)?.offline) {
+            assets.push({
+              from: path.join(dir, "..", "pele.global.js"),
+              to: "obsidian-flavored-markdown/pele.global.js",
+            });
+          }
 
           css.push({
             content: baseLayer(peleStyle),
