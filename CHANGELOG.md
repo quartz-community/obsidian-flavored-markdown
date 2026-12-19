@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.2
+
+### Patch Changes
+
+- 434c225: Mermaid diagrams, collapsible callouts, heading/list folding and task checkboxes now work inside Quartz's popover previews (Quartz 5.6+). Previews show a task list's saved state read-only, and the page's own checkboxes no longer count those of previews.
+
 ## 2.6.1
 
 ### Patch Changes
