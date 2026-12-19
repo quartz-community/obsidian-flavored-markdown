@@ -8,6 +8,19 @@ import { DiagramPanZoom } from "./diagram-panzoom";
 const wired = new WeakSet<HTMLElement>();
 
 /**
+ * Remove the expand button and full-screen popup rendered next to a diagram: in a popover
+ * preview, which is hidden as soon as the pointer leaves it, the popup could not stay open (and
+ * the preview's ids are prefixed, so `#mermaid-container` isn't found or styled there).
+ */
+export function removeDiagramPopup(codeBlock: HTMLElement): void {
+  const siblings = codeBlock.parentElement?.children;
+  if (!siblings) return;
+  for (const el of [...siblings]) {
+    if (el.classList.contains("expand-button") || el.id.endsWith("mermaid-container")) el.remove();
+  }
+}
+
+/**
  * Wire the expand button of a rendered diagram (`code.mermaid` containing an `<svg>`) to the
  * full-screen pan/zoom popup. Safe to call repeatedly; state is reset by the next navigation.
  */

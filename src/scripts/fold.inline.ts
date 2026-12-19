@@ -1,4 +1,5 @@
 import { headingLevel, hiddenBlocks } from "./fold";
+import { onPopover } from "./popover";
 
 // Set by the plugin before this script: which folds the site turned on.
 declare const __OFM_FOLD__: { headings: boolean; lists: boolean };
@@ -60,9 +61,12 @@ function onClick(event: MouseEvent) {
   }
 }
 
-/** Turn folding on in every reading view of the page (the note and its embeds), as Obsidian's settings do. */
-function setupFolding() {
-  for (const view of document.querySelectorAll(".markdown-preview-view")) {
+/**
+ * Turn folding on in every reading view of the page (the note and its embeds), as Obsidian's
+ * settings do, or of a popover preview.
+ */
+function setupFolding(root: Document | Element = document) {
+  for (const view of root.querySelectorAll(".markdown-preview-view")) {
     view.classList.toggle("allow-fold-headings", __OFM_FOLD__.headings);
     view.classList.toggle("allow-fold-lists", __OFM_FOLD__.lists);
   }
@@ -76,6 +80,7 @@ if (typeof window !== "undefined") {
     w.__ofmFoldListener = true;
     document.addEventListener("click", onClick);
   }
-  document.addEventListener("nav", setupFolding);
-  document.addEventListener("render", setupFolding);
+  document.addEventListener("nav", () => setupFolding());
+  document.addEventListener("render", () => setupFolding());
+  onPopover(setupFolding);
 }
