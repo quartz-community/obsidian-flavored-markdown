@@ -1,3 +1,5 @@
+import { onPopover } from "./popover";
+
 function toggleCallout(title: HTMLElement) {
   const outerBlock = title.parentElement!;
   const collapsed = outerBlock.classList.toggle("is-collapsed");
@@ -19,8 +21,8 @@ function onCalloutClick(event: MouseEvent) {
   toggleCallout(title);
 }
 
-function setupCallout() {
-  const collapsible = document.getElementsByClassName(
+function setupCallout(root: Document | Element = document) {
+  const collapsible = root.getElementsByClassName(
     `callout is-collapsible`,
   ) as HTMLCollectionOf<HTMLElement>;
   for (const div of collapsible) {
@@ -32,5 +34,8 @@ function setupCallout() {
 }
 
 document.addEventListener("click", onCalloutClick);
-document.addEventListener("nav", setupCallout);
-document.addEventListener("render", setupCallout);
+document.addEventListener("nav", () => setupCallout());
+document.addEventListener("render", () => setupCallout());
+// Previews: their callouts' state shows through CSS alone, but the fold animation needs the
+// explicit rows the first toggle starts from.
+onPopover(setupCallout);

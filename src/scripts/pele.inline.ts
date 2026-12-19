@@ -1,5 +1,6 @@
 import type { Mounted } from "pele/lazy";
-import { setupDiagramPopup } from "./diagram-popup";
+import { setupDiagramPopup, removeDiagramPopup } from "./diagram-popup";
+import { onPopover } from "./popover";
 
 type PeleLazy = typeof import("pele/lazy");
 
@@ -79,7 +80,13 @@ function diagramSource(node: HTMLElement): string {
 // a mount is still pending, and must share it instead of mounting twice.
 const mounts = new WeakMap<HTMLElement, Promise<Mounted | undefined>>();
 
-function mountDiagram(node: HTMLElement, source: string): Promise<Mounted | undefined> {
+// `inPreview`: a popover preview's diagram, which stays mounted as long as the preview is in the
+// page — the preview survives navigations and is shown again without another `popover` event.
+function mountDiagram(
+  node: HTMLElement,
+  source: string,
+  inPreview = false,
+): Promise<Mounted | undefined> {
   const existing = mounts.get(node);
   if (existing) {
     return existing.then((mounted) => {
@@ -95,6 +102,7 @@ function mountDiagram(node: HTMLElement, source: string): Promise<Mounted | unde
       return undefined;
     });
   mounts.set(node, pending);
+  if (inPreview) return pending;
   window.addCleanup(() => {
     mounts.delete(node);
     void pending.then((mounted) => mounted?.destroy());
@@ -102,12 +110,14 @@ function mountDiagram(node: HTMLElement, source: string): Promise<Mounted | unde
   return pending;
 }
 
+// `div.mermaid`, as in Obsidian; `code.mermaid` from sites built before Pele's markup.
+const DIAGRAMS = "div.mermaid, code.mermaid";
+
 async function renderPeleDiagrams() {
   // `.center` is rendered by the Quartz page frame; fall back to the whole document so custom
   // frames/page types without it still get their diagrams rendered.
   const root: Element | Document = document.querySelector(".center") ?? document;
-  // `div.mermaid`, as in Obsidian; `code.mermaid` from sites built before Pele's markup.
-  const nodes = [...root.querySelectorAll<HTMLElement>("div.mermaid, code.mermaid")];
+  const nodes = [...root.querySelectorAll<HTMLElement>(DIAGRAMS)];
   if (nodes.length === 0) return; // no diagrams → Pele is never downloaded
 
   await Promise.all(
@@ -118,5 +128,15 @@ async function renderPeleDiagrams() {
   );
 }
 
+/** A popover preview's diagrams; Pele is downloaded only if it has any. */
+function renderPreviewDiagrams(preview: HTMLElement) {
+  for (const node of preview.querySelectorAll<HTMLElement>(DIAGRAMS)) {
+    // the full-screen popup is the page's, not a hover preview's
+    removeDiagramPopup(node);
+    void mountDiagram(node, diagramSource(node), true);
+  }
+}
+
 document.addEventListener("nav", () => void renderPeleDiagrams());
 document.addEventListener("render", () => void renderPeleDiagrams());
+onPopover(renderPreviewDiagrams);

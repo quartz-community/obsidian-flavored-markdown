@@ -239,6 +239,12 @@
             "from": "syntax-highlighting",
             "reason": "mermaid expand button is not offset"
           }
+        ],
+        "events": [
+          {
+            "name": "popover",
+            "reason": "diagrams, callouts, folding and task states are not set up inside popover previews (Quartz < 5.6 or popovers disabled)"
+          }
         ]
       }
     }
