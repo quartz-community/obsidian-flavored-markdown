@@ -1,6 +1,6 @@
 {
   "name": "@quartz-community/obsidian-flavored-markdown",
-  "version": "2.6.2",
+  "version": "2.6.3",
   "description": "Obsidian Flavored Markdown transformer plugin for Quartz",
   "type": "module",
   "license": "MIT",
