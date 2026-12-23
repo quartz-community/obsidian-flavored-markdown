@@ -58,6 +58,7 @@ import highlightsStyle from "./styles/highlights.inline.scss";
 // @ts-expect-error -- inline script import
 import foldScript from "./scripts/fold.inline";
 import foldStyle from "./styles/fold.inline.scss";
+import listsStyle from "./styles/lists.inline.scss";
 import { toHast } from "mdast-util-to-hast";
 import {
   hoistSurplusCellFootnotes,
@@ -1111,6 +1112,12 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
       const js: JSResource[] = [];
       const css: CSSResource[] = [];
       const assets: StaticAsset[] = [];
+
+      // rehype-obsidian always writes Obsidian's bullet markup
+      css.push({
+        content: baseLayer(listsStyle),
+        inline: true,
+      });
 
       if (opts.highlight) {
         css.push({
