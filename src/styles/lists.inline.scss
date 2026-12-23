@@ -1,0 +1,8 @@
+// Obsidian's bullet markup (rehype-obsidian's listBullets): each item opens with an empty
+// span.list-bullet, before the item's <p> in a loose list. Floated, as Obsidian floats it, the span
+// makes no line of its own, so the list marker stays on the item's first line. Unfloated, Firefox
+// put the marker alone on an empty line above the paragraph. Themes draw their bullets on the span.
+ul.has-list-bullet > li > .list-bullet {
+  float: left;
+  float: inline-start;
+}
