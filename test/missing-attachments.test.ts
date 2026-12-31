@@ -61,10 +61,10 @@ describe("embeds of missing attachments, as in Obsidian", () => {
   it("finds ./ paths, and leaves ../ paths to the link resolver", async () => {
     const slugs = ["sub/note", "sub/b.pdf"];
     expect(await render("![[./b.pdf]]", slugs, "sub/note")).toBe(
-      '<p><iframe src="./b.pdf" class="pdf"></iframe></p>',
+      '<p><iframe src="./b.pdf#page=1&#x26;view=FitH&#x26;pagemode=none" class="pdf"></iframe></p>',
     );
     expect(await render("![[../a/b.pdf]]", slugs, "sub/note")).toBe(
-      '<p><iframe src="../a/b.pdf" class="pdf"></iframe></p>',
+      '<p><iframe src="../a/b.pdf#page=1&#x26;view=FitH&#x26;pagemode=none" class="pdf"></iframe></p>',
     );
     expect(await render("![[./c.pdf]]", slugs, "sub/note")).toBe(missing("./c.pdf"));
   });
