@@ -110,6 +110,50 @@ export function attachmentChecker(
   };
 }
 
+const pdfPageAnchorRegex = /^(?:#|page=)?(?<page>\d+)$/i;
+
+/** Page number from `![[file.pdf#3]]`, `![[file.pdf#page=3]]`, or the default first page. */
+function pdfPageFromAnchor(anchor: string | undefined): number {
+  if (!anchor) return 1;
+  const match = pdfPageAnchorRegex.exec(anchor.trim());
+  const page = Number(match?.groups?.page);
+  return page > 0 ? page : 1;
+}
+
+/**
+ * Inline styles from a PDF embed alias written as a query string, e.g.
+ * `![[file.pdf|height=100vh]]` or `![[file.pdf|?height=80vh&width=100%]]`.
+ */
+function pdfStyleFromAlias(alias: string | undefined): string | undefined {
+  if (!alias) return;
+  const query = alias.startsWith("?") ? alias.slice(1) : alias;
+  if (!query.includes("=")) return;
+  try {
+    const style = Array.from(new URLSearchParams(query).entries())
+      .filter(([key, value]) => key && value)
+      .map(([key, value]) => `${key}:${value}`)
+      .join(";");
+    return style || undefined;
+  } catch {
+    return;
+  }
+}
+
+function pdfEmbedProperties(
+  url: string,
+  anchor: string | undefined,
+  alias: string | undefined,
+): HastProperties {
+  const page = pdfPageFromAnchor(anchor);
+  const properties: HastProperties = {
+    src: `${url}#page=${page}&view=FitH&pagemode=none`,
+    className: ["pdf"],
+  };
+  const style = pdfStyleFromAlias(alias);
+  if (style) properties.style = style;
+  return properties;
+}
+
 /**
  * An mdast node that becomes the hast element `tagName` (remark-rehype applies `data.hName`,
  * `hProperties` and `hChildren`), properties under hast's names (`className`, `dataUrl`). Instead
@@ -781,7 +825,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                   ) {
                     replacement = element("audio", { src: url, controls: true });
                   } else if ([".pdf"].includes(ext)) {
-                    replacement = element("iframe", { src: url, className: ["pdf"] });
+                    replacement = element("iframe", pdfEmbedProperties(url, anchor, alias));
                   } else {
                     replacement = transclusion(fp, anchor, alias);
                   }
